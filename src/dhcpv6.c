@@ -1358,21 +1358,23 @@ static unsigned int dhcpv6_parse_ia(void *opt, void *end)
 
 		entry.iaid = ia_hdr->iaid;
 
-		if (otype == DHCPV6_OPT_IA_PREFIX) {
-			struct dhcpv6_ia_prefix *prefix = (void*)&odata[-4];
-			if (olen + 4U < sizeof(*prefix))
-				continue;
+                if (otype == DHCPV6_OPT_IA_PREFIX) {
+                        struct dhcpv6_ia_prefix *prefix = (void*)&odata[-4];
+                        if (olen + 4U < sizeof(*prefix))
+                                continue;
 
-			entry.valid = ntohl(prefix->valid);
-			entry.preferred = ntohl(prefix->preferred);
+                        entry.valid = ntohl(prefix->valid);
+                        entry.preferred = ntohl(prefix->preferred);
 
-			if (entry.preferred > entry.valid)
-				continue;
+                        if (entry.preferred > entry.valid)
+                                continue;
 
-			entry.t1 = (t1 ? t1 : (entry.preferred != UINT32_MAX ? 0.5 * entry.preferred : UINT32_MAX));
-			entry.t2 = (t2 ? t2 : (entry.preferred != UINT32_MAX ? 0.8 * entry.preferred : UINT32_MAX));
-			if (entry.t1 > entry.t2)
-				entry.t1 = entry.t2;
+                        odhcp6c_remove_pd_by_iaid(ODHCPC6C_FAKE_PD_IAID);
+
+                        entry.t1 = (t1 ? t1 : (entry.preferred != UINT32_MAX ? 0.5 * entry.preferred : UINT32_MAX));
+                        entry.t2 = (t2 ? t2 : (entry.preferred != UINT32_MAX ? 0.8 * entry.preferred : UINT32_MAX));
+                        if (entry.t1 > entry.t2)
+                                entry.t1 = entry.t2;
 
 			entry.length = prefix->prefix;
 			entry.target = prefix->addr;

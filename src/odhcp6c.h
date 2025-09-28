@@ -289,9 +289,9 @@ struct dhcpv6_server_cand {
 
 
 enum odhcp6c_state {
-	STATE_CLIENT_ID,
-	STATE_SERVER_ID,
-	STATE_SERVER_CAND,
+        STATE_CLIENT_ID,
+        STATE_SERVER_ID,
+        STATE_SERVER_CAND,
 	STATE_SERVER_ADDR,
 	STATE_ORO,
 	STATE_DNS,
@@ -315,14 +315,16 @@ enum odhcp6c_state {
 	STATE_S46_MAPT,
 	STATE_S46_MAPE,
 	STATE_S46_LW,
-	STATE_PASSTHRU,
-	_STATE_MAX
+        STATE_PASSTHRU,
+        _STATE_MAX
 };
 
+#define ODHCPC6C_FAKE_PD_IAID 0x736c6161U
+
 struct icmp6_opt {
-	uint8_t type;
-	uint8_t len;
-	uint8_t data[6];
+        uint8_t type;
+        uint8_t len;
+        uint8_t data[6];
 };
 
 
@@ -417,6 +419,7 @@ uint64_t odhcp6c_get_milli_time(void);
 int odhcp6c_random(void *buf, size_t len);
 bool odhcp6c_is_bound(void);
 bool odhcp6c_addr_in_scope(const struct in6_addr *addr);
+void odhcp6c_remove_pd_by_iaid(uint32_t iaid);
 
 // State manipulation
 void odhcp6c_clear_state(enum odhcp6c_state state);

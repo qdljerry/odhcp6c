@@ -478,10 +478,13 @@ void script_call(const char *status, int delay, bool resume)
 		s46_to_env(STATE_S46_LW, s46_lw, s46_lw_len);
 		bin_to_env(custom, custom_len);
 
-		if (odhcp6c_is_bound()) {
-			entry_to_env("PREFIXES", prefix, prefix_len, ENTRY_PREFIX);
-			entry_to_env("ADDRESSES", address, address_len, ENTRY_ADDRESS);
-		}
+                bool is_bound = odhcp6c_is_bound();
+
+                if (is_bound || prefix_len > 0)
+                        entry_to_env("PREFIXES", prefix, prefix_len, ENTRY_PREFIX);
+
+                if (is_bound || address_len > 0)
+                        entry_to_env("ADDRESSES", address, address_len, ENTRY_ADDRESS);
 
 		entry_to_env("RA_ADDRESSES", ra_pref, ra_pref_len, ENTRY_ADDRESS);
 		entry_to_env("RA_ROUTES", ra_route, ra_route_len, ENTRY_ROUTE);

@@ -903,9 +903,9 @@ bool odhcp6c_is_bound(void)
 
 bool odhcp6c_addr_in_scope(const struct in6_addr *addr)
 {
-	FILE *fd = fopen("/proc/net/if_inet6", "r");
-	int len;
-	bool ret = false;
+        FILE *fd = fopen("/proc/net/if_inet6", "r");
+        int len;
+        bool ret = false;
 	char buf[256];
 
 	if (fd == NULL)
@@ -953,8 +953,30 @@ bool odhcp6c_addr_in_scope(const struct in6_addr *addr)
 		}
 	}
 
-	fclose(fd);
-	return ret;
+        fclose(fd);
+        return ret;
+}
+
+void odhcp6c_remove_pd_by_iaid(uint32_t iaid)
+{
+        size_t len;
+        uint8_t *start = odhcp6c_get_state(STATE_IA_PD, &len);
+
+        for (struct odhcp6c_entry *c = (struct odhcp6c_entry*)start;
+                        (uint8_t*)c < &start[len] &&
+                        (uint8_t*)odhcp6c_next_entry(c) <= &start[len]; ) {
+                if (c->iaid == iaid) {
+                        size_t offset = ((uint8_t*)c) - start;
+
+                        odhcp6c_remove_state(STATE_IA_PD, offset,
+                                             odhcp6c_entry_size(c));
+                        start = odhcp6c_get_state(STATE_IA_PD, &len);
+                        c = (struct odhcp6c_entry*)(start + offset);
+                        continue;
+                }
+
+                c = odhcp6c_next_entry(c);
+        }
 }
 
 static void sighandler(int signal)

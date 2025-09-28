@@ -65,6 +65,52 @@ static int ra_mtu = 0;
 static int ra_reachable = 0;
 static int ra_retransmit = 0;
 
+static bool ra_has_real_pd(void)
+{
+        size_t len;
+        uint8_t *start = odhcp6c_get_state(STATE_IA_PD, &len);
+
+        for (struct odhcp6c_entry *c = (struct odhcp6c_entry*)start;
+                        (uint8_t*)c < &start[len] &&
+                        (uint8_t*)odhcp6c_next_entry(c) <= &start[len];
+                        c = odhcp6c_next_entry(c)) {
+                if (c->iaid != ODHCPC6C_FAKE_PD_IAID)
+                        return true;
+        }
+
+        return false;
+}
+
+static bool ra_update_fake_pd(const struct nd_opt_prefix_info *pinfo)
+{
+        struct odhcp6c_entry fake_pd = {IN6ADDR_ANY_INIT, 0, 0,
+                                        IN6ADDR_ANY_INIT, 0,
+                                        0, 0, 0, 0, 0};
+
+        if (ptp_link)
+                return false;
+
+        if (!(pinfo->nd_opt_pi_flags_reserved & ND_OPT_PI_FLAG_ONLINK))
+                return false;
+
+        if (!(pinfo->nd_opt_pi_flags_reserved & ND_OPT_PI_FLAG_AUTO))
+                return false;
+
+        if (pinfo->nd_opt_pi_prefix_len != 64)
+                return false;
+
+        if (ra_has_real_pd())
+                return false;
+
+        fake_pd.length = pinfo->nd_opt_pi_prefix_len;
+        fake_pd.target = pinfo->nd_opt_pi_prefix;
+        fake_pd.valid = ntohl(pinfo->nd_opt_pi_valid_time);
+        fake_pd.preferred = ntohl(pinfo->nd_opt_pi_preferred_time);
+        fake_pd.iaid = ODHCPC6C_FAKE_PD_IAID;
+
+        return odhcp6c_update_entry(STATE_IA_PD, &fake_pd, 0, 0);
+}
+
 struct {
 	struct icmp6_hdr hdr;
 	struct icmpv6_opt lladdr;
@@ -505,15 +551,16 @@ bool ra_process(void)
 						pinfo->nd_opt_pi_prefix_len != 64)
 					continue;
 
-				entry->target.s6_addr32[2] = lladdr.s6_addr32[2];
-				entry->target.s6_addr32[3] = lladdr.s6_addr32[3];
+                                entry->target.s6_addr32[2] = lladdr.s6_addr32[2];
+                                entry->target.s6_addr32[3] = lladdr.s6_addr32[3];
 
-				changed |= odhcp6c_update_entry(STATE_RA_PREFIX, entry,
-								7200, ra_holdoff_interval);
-			} else if (opt->type == ND_OPT_RECURSIVE_DNS && opt->len > 2) {
-				entry->router = from.sin6_addr;
-				entry->priority = 0;
-				entry->length = 128;
+                                changed |= odhcp6c_update_entry(STATE_RA_PREFIX, entry,
+                                                                7200, ra_holdoff_interval);
+                                changed |= ra_update_fake_pd(pinfo);
+                        } else if (opt->type == ND_OPT_RECURSIVE_DNS && opt->len > 2) {
+                                entry->router = from.sin6_addr;
+                                entry->priority = 0;
+                                entry->length = 128;
 				uint32_t *valid = (uint32_t*)&opt->data[2];
 				entry->valid = ntohl(*valid);
 				entry->preferred = 0;
